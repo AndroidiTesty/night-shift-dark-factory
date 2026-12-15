@@ -114,6 +114,8 @@ one bare repository and commits under its own name, and history is never rewritt
   over 1 s on a loaded machine). The per-record frozen cache brings it to 0.02-0.19 s; the slowest request is 0.271 s
   against 0.324 s. Losses are identical, and a deterministic sort makes runs repeat (decision 17). Kept. No round 2
   (decision 18).
+- Final stage-4 code (ed71369, run on 76b0d47): spec_judge's probes stage 4 160/160 plus restart 9/9, stage 3 146/146,
+  stage 2 279/279, dashboard 203/203, stage 1 369/369.
 - The machine itself failed once: a disk-latency episode (sync p99 130 ms) timed out every service. The reviewer detected
   it with a control run of the accepted hash and re-measured, instead of rejecting the candidate.
 - Not verified here: a clean-container build of any stage folder.
