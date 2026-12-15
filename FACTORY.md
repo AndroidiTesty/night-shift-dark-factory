@@ -1,133 +1,328 @@
-# FACTORY
+# FACTORY — Night Shift: Dark Factory
 
-## Seats
+*Written by the team's operator after the run (a human-run step, as the guide asks). The seats'
+own working notes are in `PLAN.md`, `DECISIONS.md` and `factory-checks/`. The Lead wrote a
+FACTORY.md during the run with detailed measurements per stage; it is in the history at commit
+6f69978, and this file replaces it. Section "Corrections to the Lead's FACTORY.md" lists where
+we disagree with it.*
 
-| Seat | Owns | Hands off to | Rejects when |
+A four-seat software factory in one Band room. Outside the room, one message per stage
+dispatched the job. Between dispatches nobody outside the band wrote anything into the room.
+The band delivered all four stages of `exposure` in one run on 15 December 2026, from 01:40 to
+08:22 CET. Our CI ran the organizer's harness in isolated mode on each stage's final commit and
+reported `highest contiguous stage: 4`.
+
+**This is our second run in a fresh room.** A first run (room "Exposure", 14–15 Dec) used the
+same mandates and also reached stage 4. We are not submitting it. What we changed after it is
+under "What we tried that failed". This repository, its room ("Exposure 2") and its seats
+(`team1/df2-*`) are new. The seats started with empty memory, and the first run's code was
+not in their reach.
+
+## Seats and how they were set up
+
+| Seat (as the room shows it) | Handle | Harness | Model | Effort | Owns |
+|---|---|---|---|---|---|
+| lead | `team1/df2-lead` | Claude Code (claude-code-cli) | claude-opus-5-5 | not set (harness default) | plan, task order, ports, decisions, safety tag, final report; writes no product code |
+| builder | `team1/df2-builder` | Claude Code | claude-opus-5-5 | not set | all code under `stage-N/`: service, `Dockerfile`, `RUN.md`, unit tests |
+| spec judge | `team1/df2-spec-judge` | Claude Code | claude-opus-5-5 | not set | conformance probes written from the spec alone (`factory-checks/`), the clauses the shipped checks never ask |
+| reviewer | `team1/df2-reviewer` | Claude Code | claude-opus-5-5 | not set | independent ACCEPT or RETURN of an exact pushed hash on a clean clone: harness, hard kill and restart, concurrency, Exposure estimate, rubric |
+
+Mandates: `mandates/<seat>.md`, generic, and fixed before the run. "Effort: not set" means the
+Band seat config had `reasoning_effort: null`, so each seat ran at Claude Code's default. The
+mandates therefore have no `Effort:` line.
+
+The seat names are lower case because Band refused "Lead" and "Builder" ("name has already been
+taken"); those names belong to the seats of our first run. Gate 1 compares names without case or
+punctuation, so `mandates/lead.md` … `mandates/spec_judge.md` match.
+
+Each seat was created with the Band CLI (Band 0.6.2, Windows 11), one command per seat:
+
+```powershell
+band agent create --name "lead" --handle df2-lead --cwd C:\a158b\band-work\lead `
+  --transport claude-code-cli --runtime-auth subscription --runtime-model claude-opus-5-5 `
+  --claude-strict-mcp-config --instructions-file mandates\lead.md --json
+```
+
+The other three seats used the same command with `builder` / `df2-builder`, `reviewer` /
+`df2-reviewer` and `spec judge` / `df2-spec-judge`. Settings that matter: permission mode
+`auto`, no sandbox, subscription auth, and a strict MCP config (only Band's own tools). The Lead
+opened the room with `band chat new --as team1/df2-lead --with team1/df2-builder --with
+team1/df2-reviewer --with team1/df2-spec-judge`. That command timed out while adding the
+participants, so we finished it with `band chat add`. We then renamed the room "Exposure 2". The
+operator account (Night Shift) is the fifth participant.
+
+The banner "Claude Code integration is not installed" in our Band Desktop screenshots refers to
+Band's optional `band-peer` plugin for bringing your own interactive Claude Code sessions into
+rooms; we did not install it, and the seats do not use it, because the Band daemon starts each
+seat's Claude Code itself through the `claude-code-cli` transport.
+
+Workspace: a fresh bare result repository and one clone per seat, each with `user.name` set to
+the seat's name, so every commit can be traced to a seat. The repository started with one human
+commit (5248201, "Empty result repository"): a one-line `README.md` and a `.gitignore` that we
+wrote. **The `.gitignore` is ours, not the band's.** It lists common build artefacts of several
+languages (`__pycache__/`, `*.pyc`, `node_modules/`, `target/`, `bin/`, `obj/`, `*.class`,
+`.venv/`, `dist/` and a few more). Its purpose was to keep bytecode out of the history after our
+first run committed some. The kickoff package was placed beside the repository **without the
+specs of stages 2–4**. Each later spec was put back only when its stage was dispatched.
+
+**Clean start, verified:** there is no global `~/.claude/CLAUDE.md`. The seats' Claude Code
+memory folders (`~/.claude/projects/C--a158b-band-work-*/memory`) were created at seat start and
+still held 0 files after the run. No seat loaded a skill or started a subagent (0 `Skill` and 0
+`Agent` calls in the four session logs).
+
+## The dispatch (the only human input)
+
+A script (`operator/dispatcher.py` in this repository) sent one message per stage. It waited for the Lead's message starting
+with `STAGE N FINAL` and only then sent the next stage. It never sent anything else. Every stage
+used the same frame, followed by the complete spec of that stage:
+
+```text
+@lead Stage N of 4 of the job (track: exposure). This message is the whole task for this stage;
+nobody outside this room will answer or add anything until you report this stage final.
+
+Workspace (absolute paths):
+- Result repository: <bare repo> (bare, branch main). Each seat works in its own clone: <lead>,
+  <builder>, <reviewer>, <spec_judge>. Push to origin main.
+- Kickoff package with the harness: <kickoff>. Python with the harness requirements and Chromium:
+  <venv python>; run the harness from the kickoff folder. Submission rules: <kickoff>\docs\participant-guide.md.
+- Harness output folders: <checks>\<a new folder name for every run>.
+- Machine: Windows 11, no container runtime (no Docker, no WSL).
+
+How the band works on this stage:
+1. Stage N goes in stage-N/. Copy stage-(N-1)/ to stage-N/ (delete any .git inside the copy) and
+   extend the copy. Do not change stage-1/ ... stage-(N-1)/. Each stage folder holds its own
+   Dockerfile, RUN.md and source; the service binds PORT.
+2. Do not open any file of a later stage (its spec, its test/stage_K/ folder or world_K.py for K > N)
+   until the Lead reports this stage final.
+3. The coordinator pastes the complete task and spec into every handoff; a pointer to a room
+   message is not enough. Every seat replies by @handle.
+4. No container runtime is available on this machine. Check a stage with python -m harness run
+   --track exposure --base-url http://127.0.0.1:<port> --stages 1 … N --implementation-stage N
+   --out <checks>\<new folder> against the service started from the stage folder as its RUN.md says.
+   From stage 2 on, also pass --previous-base-url with the service started from stage-(N-1)/.
+   Restart checks fail here for that reason: verify persistence yourselves by killing the process
+   hard and starting it again. Run one check at a time. The judges build the Dockerfile in a clean
+   container with no outbound network.
+5. A green run on the shipped checks is not evidence of a stage: before reporting, re-read the
+   spec and list what the shipped checks never asked.
+6. Each seat commits under its own name (its clone is configured so), with no amend, rebase or squash.
+7. Before reporting this stage final: check the stage against the Rubric in the participant guide;
+   estimate its Exposure score with the stage's simulator as the guide shows (simulator and test
+   code are evidence, not a source to copy; implement from the spec); measure under the spec's
+   resource limits, with no other seat generating and one check at a time; commit no build
+   artefacts or caches. Then the Lead runs its improve-after-done step on this stage (the Reviewer
+   names the remaining weak point, one improvement, kept only if every check still passes), at
+   most 2 rounds or 30 minutes; the FINAL message reports the commit that results. When this
+   stage is final, the Lead posts one message that starts with STAGE N FINAL, followed by the
+   commit, the harness summary lines, and what is left open. If the stage cannot be completed,
+   the message starts with STAGE N FINAL BLOCKED and records the blocker and the evidence.
+
+The complete spec of stage N follows.
+```
+
+Stage 1 had no "copy" sentence (the repository starts empty, any language). The first half of
+item 7 (up to "the FINAL message reports the commit that results") is the only change from our
+first run's dispatch. It describes how the band works on every stage and names no weak point
+or solution. The four messages as sent were 17,478 / 13,891 / 8,704 / 8,932 characters including
+the spec.
+
+## Flow inside the room (from the mandates)
+
+1. The lead writes `PLAN.md` (ordered tasks, one owner each, acceptance, a port per seat), puts
+   one task per seat on the Band board and hands off by `@handle` with the full task pasted.
+2. The builder implements. In parallel the spec judge writes probes from the spec alone, so the
+   review is not anchored on the code or the shipped tests.
+3. On each push the spec judge runs its probes and the reviewer runs its own checks on a clean
+   clone of that exact hash. Defects go to the builder with input / expected (spec §) / observed /
+   commit. The reviewer answers ACCEPT or RETURN.
+4. The first commit the reviewer accepts is tagged `stage-N-safe`. The tag moves only to a commit
+   that passes every check.
+5. Improve-after-done (dispatch item 7): the reviewer names the remaining weak point, the builder
+   makes one improvement, and it is kept only if every check passes again.
+6. The lead posts `STAGE N FINAL`.
+
+At each stage the lead also posted its plan summary to the operator account (Night Shift). Nobody
+answered. Those messages are in the room.
+
+## How the factory catches a bad result (observed in this run)
+
+| Stage | Caught by | What | Fixed in |
 |---|---|---|---|
-| lead | plan, task order, decisions, tags, final report | everyone, by @handle and board task | a seat reports done without the Reviewer's report |
-| builder | the stage folder: code, Dockerfile, RUN.md, unit tests | reviewer and spec_judge, by posting the pushed hash | — (fixes the defects sent to it) |
-| spec_judge | independent conformance probes written from the spec text only; the list of clauses the shipped checks never ask | builder (defects with input/expected/observed); lead (results) | the observed behaviour differs from a spec clause |
-| reviewer | independent acceptance of a given hash: harness, hard-kill restart, load, score estimate, clean clone, rubric | lead and builder (ACCEPT/REJECT with evidence paths) | any check fails or evidence is missing |
+| 1 | reviewer | the planner held a timing constant taken from the simulator | 456ea48 (lead's decision 5: planner uses spec quantities only; estimate 50.3 → 48.8, kept) |
+| 1 | builder, of the reviewer's evidence | the reviewer's load script timed TCP connects, not requests | the reviewer re-measured with warm clients before ACCEPT |
+| 2 | reviewer, of itself | its own round-2 suggestion (a non-root `USER` in the Dockerfile) was wrong; it withdrew it in the room before it was assigned | — |
+| 3 | **reviewer RETURN** (room, 04:18) | correctness ACCEPT, planner RETURN: on one standard quarter the planner lost 22% more than the starting policy (score 0) | 74a22c6; 12-quarter world_3 mean 33.6 → 64.7, none below the starting policy (the lead's figures) |
+| 4 | spec judge and **reviewer RETURN** (room, 05:18 and 05:50), independently | the advisory record returned by `POST /advisories` lacked two fields the spec says it always carries | 640d585 (one line); reviewer ACCEPT 06:05 |
+| 4 | reviewer | a machine-wide disk-latency episode timed out every service; the reviewer re-ran the accepted hash as a control instead of rejecting the candidate | — |
 
-All four seats run Claude Code with model `claude-opus-5-5`. Each seat works in its own clone of
-one bare repository and commits under its own name, and history is never rewritten.
+**Where the reviewer's work is.** Git shows the reviewer with one commit (its mandate), because
+its evidence lives outside the repository: reports `checks\reviewer\REPORT-93d7cf7.md`,
+`REPORT-S2-67efffb.md`, `REPORT-S3-bad3918.md` and `REPORT-S4-8c36e56.md` on the build machine, plus
+its harness output folders. Every ACCEPT and RETURN, with the numbers and the report path, is a
+reviewer message in `room.json`. The two RETURNs that changed the work are at 04:18 (stage 3,
+planner) and 05:50 (stage 4, publication record), CET. Commits on `main` by seat: lead 23,
+builder 19, spec judge 9, reviewer 1, plus one human commit (the empty repository).
 
-## Standing it up
+## Measured time and spend
 
-1. Make one bare Git repository (the result repo) and one clone per seat, each with its own
-   `user.name`. Keep the kickoff/spec package and a Python environment for the checks outside it.
-2. In Band Desktop, create four local Claude Code seats (`lead`, `builder`, `spec_judge`,
-   `reviewer`), each with its working directory set to its own clone. Give each seat its mandate
-   from `mandates/<seat>.md` as its instructions.
-3. Create one room, add the four seats, and confirm that each seat answers a direct `@handle`
-   message.
-4. Post the job for one stage to the lead only: the spec, the repository paths and how checks are
-   run. From then on the seats work by `@handle` messages and room board tasks. Handoffs go in
-   this order: lead → builder and spec_judge (in parallel) → reviewer → lead.
-5. No seat asks a human anything. Ambiguities go to the lead, who logs them in `DECISIONS.md`.
+| Stage | Dispatch (CET) | `STAGE N FINAL` | Dispatch → final | Final commit | Model cost at list prices |
+|---|---|---|---|---|---|
+| 1 | 01:40:46 | 02:47:21 | 1 h 07 min | 3c3aa30 | USD 15.57 |
+| 2 | 02:48:39 | 03:23:23 | 35 min | ef6d34c | USD 15.32 |
+| 3 | 03:24:25 | 04:57:03 | 1 h 33 min | af84ad3 | USD 16.46 |
+| 4 | 04:58:25 | 08:22:16 | 3 h 24 min | 9e54247 | USD 31.32 |
+| after `STAGE 4 FINAL` | | | | 6f69978 (docs) | USD 3.50 |
+| **whole run** | | | **6 h 41 min** | | **USD 82.18** |
 
-## Flow per stage
+All times are CET (UTC+1) on 15 Dec 2026. Stage 4 took longest. After round 1 the reviewer asked
+for a quiet machine for about an hour (room, 07:32) so it could measure the improvement with no
+other seat generating. That was the rule from dispatch item 7. After `STAGE 4 FINAL` the
+lead moved `stage-4-safe` to 6f69978. That commit adds two lines to the lead's FACTORY.md;
+`stage-4/` is identical to 9e54247. The spec judge and the reviewer re-checked the tag, and the
+last seat message was at 08:30.
 
-1. The lead reads the job and writes `PLAN.md`: tasks, one owner each, acceptance criteria and a
-   port per seat that starts a service. The lead publishes the plan to the room and puts one board
-   task on each seat. The handoff message pastes the complete task and spec.
-2. builder and spec_judge work in parallel: the implementation, and probes from the spec alone.
-   Their two readings of the spec meet only at the probe run.
-3. The reviewer checks the exact pushed hash on a clean clone.
-4. On ACCEPT, the lead tags the hash as the safety copy (`stage-N-safe`).
-5. Improve-after-done: the reviewer names the remaining weak point. The lead assigns one
-   improvement, and the new commit is kept only if every check passes again; otherwise the factory
-   returns to the tag. At most 2 rounds or 30 minutes.
-6. The lead posts `STAGE N FINAL` with the commit, the harness lines and what is left open.
+Tokens (`usage.json`, all four seats, claude-opus-5-5): input 2,154; cache write 2,974,003;
+cache read 254,338,662; output 821,745. At the organizer's price table (`harness/usage.py`,
+`PRICES`) that is **USD 82.18**. We ran on a flat Claude subscription, so no per-token charge was
+billed. The figure is what the same run would cost at list API prices. Output by seat: builder
+290,439; reviewer 227,339; spec judge 190,705; lead 113,262.
 
-## Design choices and their cost
+Band Desktop shows USD 74.24 next to the room name: that is Band's own estimate (`band usage
+rooms`), which prices cache writes at USD 8 per million tokens instead of the harness table's
+USD 5 and had read the seats' logs only up to 05:21–07:16 CET, so it lacks the end of the run
+(227.8 M tokens against 258.1 M in `usage.json`).
 
-- **Two independent readings of the spec.** Probes come from a seat that never sees the
-  implementation first. Cost: one extra seat's tokens. Benefit: defects the shipped checks
-  (about 3% of the suite) never ask about are caught.
-- **A decision log instead of questions.** Ambiguities go to `DECISIONS.md` with the literal-text
-  reason, and no human is asked. Example: the shape of the new-token request body (decision 4).
-- **A test-copying guard.** The reviewer flags any constant or model taken from the simulator or
-  test code. The lead removes it even at some cost in score (decision 5), because code written to
-  the tests disqualifies an entry.
-- **No container runtime on the build machine.** Checks run against a host process started as
-  `RUN.md` says, and persistence is proven by hard-killing that process (decision 1). Cost: the
-  Docker build itself is reviewed by reading it, not by running it.
+How `usage.json` was made: `python -m harness usage C:\a158b\band-work` counts 0 sessions on
+Windows. The tool looks for the workspace path followed by `/`, and the Windows logs hold the
+path with escaped backslashes. So we ran the same command once per seat folder
+(`C:\a158b\band-work\lead`, `…\builder`, `…\reviewer`, `…\spec_judge`; one session each) and
+wrote the sum with the organizer's own functions (`usage._claude`, `usage._add`). The sums match
+the four official per-seat runs exactly. `per_seat` and `per_stage` are extra keys. A stage is
+counted from its dispatch to the next dispatch, using each model message's own timestamp.
 
-## Measured (stage 1)
+## Estimated Exposure score per stage (local, before judging)
 
-- Dispatch to the builder's first pushed hash: about 21 minutes. To the reviewer's ACCEPT: about
-  31 minutes.
-- First hash, 93d7cf7: harness 8/8, spec_judge's probes 369/369 plus 11/11 restart checks,
-  reviewer's blind set 109/109. Slowest response under 50 in flight: 0.11 s on a quiet machine, 0.94 s with
-  other seats generating. Peak memory: 49 MB.
-- Exposure estimate (world_1, 5 seeds, against the same build in starting-policy mode): mean 50.3.
-- Improve round 1 (456ea48): the planner's timing constant copied from the simulator was removed
-  (decision 5). Mean estimate 50.3 -> 48.8, every seed above the starting policy. Kept.
-- Improve round 2 (3fc7b24): disk writes moved outside the request lock, and concurrent writes share
-  one fsync. The reviewer ran the probes 369/369 and the restart phases 11/11 three times. Slowest of 3x1000 requests at 50 in flight: 0.09-0.10 s against 0.11-0.12 s on a fast
-  disk, and 0.11-0.12 s against 0.63-0.65 s with a 20 ms fsync. Seed losses identical. Kept.
-- The review loop caught its own bad evidence: the round-2 builder showed that the reviewer's load
-  script timed TCP connects, and the reviewer re-measured with warmed clients before ACCEPT.
-- Final commit 3c3aa30 (tag `stage-1-safe`): the spec_judge's probes 369/369 plus 11/11 restart
-  checks, and the reviewer's harness 3/3 runs plus blind set 109/109 on a clean clone of the tag.
-- Dispatch to STAGE 1 FINAL: about 70 minutes.
-- **Not verified here:** gate 3, that `stage-1/` builds and serves from a clean container. The
-  machine has no container runtime. The Dockerfile was reviewed by reading it (stdlib only, it
-  copies every imported module, no network at run time). The service was run as a host process,
-  and restart was proven on that process, not in a container.
-- Token use per model: `usage.json`, generated with `harness usage` at submission because it needs every seat's sessions (decision 6). It is not measured per seat yet.
+The band estimated each stage with that stage's simulator, against the same build switched to
+the starting policy, as the guide shows. These are the figures from the lead's `STAGE N FINAL`
+messages; the judges play held quarters we have not seen. The same table, with sources, is
+`operator/exposure_estimates.md`.
 
-## Measured (stage 2)
+| Stage | Simulator and quarters | Estimated mean | Notes |
+|---|---|---|---|
+| 1 | `world_1`, seeds 1, 2, 3, 101, 102 | 48.8 | 50.3 before round 1 removed a constant taken from the simulator |
+| 2 | `world_2`, seeds 1, 2, 3, 101, 102 | 58.7 | losses identical after round 1 (dashboard only) |
+| 3 | `world_3`, 12 quarters over all three profiles | 64.7 | 33.6 before the reviewer's RETURN; none below the starting policy |
+| 4 | `world_4`, 4 profiles × 4 seeds, two passes in fresh processes | 60.3 | none below the starting policy |
 
-- First hash 67efffb: harness stages 1+2 8/8 and 12/12 (x3, reviewer), spec_judge's probes 279/279 API, 203/203 dashboard
-  (Chromium), stage-1 probes against stage 2 369/369, restart 11/11; reviewer's blind set 161/161, dashboard 31/31.
-- Hard kill during 50 concurrent writers 3/3; slowest of 50 in flight 0.11-0.13 s. A stage-1 export imports and continues.
-- Exposure estimate (world_2, 5 seeds, against the same build in starting-policy mode): mean 58.7, every audit OK.
-- Improve round 1 (c938718): the dashboard says how many exposures it shows, with empty and error states. Kept.
-  Round 2 was not run (decision 9).
-- Final commit ef6d34c: spec_judge's API probes 279/279, dashboard 203/203, stage-1 probes on stage 2 369/369 and on stage-1/ 369/369.
-- Dispatch to STAGE 2 FINAL: about 35 minutes.
-- Not verified here: gate 3 / clean-container build of `stage-2/` (no container runtime).
+## Gate 3: the container
 
-## Measured (stage 3)
+The build machine has no container runtime (no Docker, no WSL). So the band checked services
+with `--base-url` and a hard process kill instead of a container restart, and said so in every
+final report. Outside the room, our own CI ran the organizer's harness on each stage's final
+commit in **isolated mode** (`python -m harness run --repo … --mode isolated`: images built from
+the `Dockerfile`s, no outbound network) on GitHub Actions. The CI branch is the seat commit plus
+one commit that adds the workflow file. The results were never posted to the room.
 
-- First hash bad3918: harness stages 1-3 8/8, 12/12 and 6/6 (x3, reviewer). spec_judge's probes: stage 3 146/146 plus 13/13 restart;
-  stage 2 265/265; stage 1 369/369; dashboard 203/203. Reviewer's blind set 67/67. as_of history survives a hard kill (3/3).
-- Slowest of 50 in flight with as_of reads: 0.12 s; a 1000-slot plan beside 49 as_of reads: 0.21 s.
-- The reviewer RETURNed the planner: on one standard quarter it lost 22% more than the starting policy (score 0).
-- Improve round 1 (74a22c6): cause found from the plans (plain upgrades grouped as if they shared one slot) and fixed.
-  12-quarter world_3 mean 33.6 -> 64.7, none below the starting policy, every audit OK. Kept. No round 2 (decision 12).
-- Final commit af84ad3: spec_judge's stage-3 probes 146/146, stage-2 probes 265/265, stage-1 probes 369/369.
-- Not verified here: a clean-container build of `stage-3/`.
+| CI run (AndroidiTesty/dark-factory-a158) | Branch | Result |
+|---|---|---|
+| [49441358945](https://github.com/AndroidiTesty/dark-factory-a158/actions/runs/49441358945) | `ci/run2-stage-1-3c3aa30` | stage 1: 8/8 pass |
+| [49446394073](https://github.com/AndroidiTesty/dark-factory-a158/actions/runs/49446394073) | `ci/run2-stage-2-ef6d34c` | stages 1–2: 8/8, 12/12 |
+| [49459197450](https://github.com/AndroidiTesty/dark-factory-a158/actions/runs/49459197450) | `ci/run2-stage-3-af84ad3` | stages 1–3: 8/8, 12/12, 6/6 |
+| [49487507409](https://github.com/AndroidiTesty/dark-factory-a158/actions/runs/49487507409) | `ci/run2-stage-4-9e54247` | stages 1–4: 8/8, 12/12, 6/6, 6/6; **highest contiguous stage: 4** |
 
-## Measured (stage 4)
+Each run also tried the next stage, which fails as expected before that stage exists. The
+results are in each run's "harness isolated" annotation.
 
-- First hash 8c36e56: the spec_judge and the reviewer independently found the same defect: the publication record lacked
-  `amended_day`/`withdrawn_day`. Fixed in 640d585 (one line). On 640d585: spec_judge's probes stage 4 160/160 plus
-  restart 9/9, stage 3 146/146, stage 2 279/279, dashboard 203/203, stage 1 369/369; reviewer's blind set 91/91.
-- Harness stages 1-4 8/8, 12/12, 6/6 and 6/6 (x3, reviewer). A hard kill keeps the full history, so as_of and known reads
-  of every past day are identical (3/3).
-- Exposure estimate (world_4, 4 profiles x 4 seeds, against the same build in starting-policy mode): mean 60.3, none below
-  the starting policy, every audit OK.
-- Improve round 1 (ed71369): the first write of each day froze every changed timeline for `known` (up to 0.29 s, and once
-  over 1 s on a loaded machine). The per-record frozen cache brings it to 0.02-0.19 s; the slowest request is 0.271 s
-  against 0.324 s. Losses are identical, and a deterministic sort makes runs repeat (decision 17). Kept. No round 2
-  (decision 18).
-- Final stage-4 code (ed71369, run on 76b0d47): spec_judge's probes stage 4 160/160 plus restart 9/9, stage 3 146/146,
-  stage 2 279/279, dashboard 203/203, stage 1 369/369.
-- The machine itself failed once: a disk-latency episode (sync p99 130 ms) timed out every service. The reviewer detected
-  it with a control run of the accepted hash and re-measured, instead of rejecting the candidate.
-- Not verified here: a clean-container build of any stage folder.
+## Stated openly
 
-## How bad work is caught
+### Reuse of the organizer's simulator code
 
-- The spec_judge's probes and the reviewer's own blind set are two test suites written apart from
-  each other and from the builder.
-- The reviewer accepts only a hash it ran itself on a clean clone.
-- The safety tag: an improvement that breaks a check is dropped and the factory returns to the tag.
-- Stage 1 example: the reviewer found that the planner held a timing constant taken from the
-  simulator. It was removed in improve round 1 (board #4).
-- Stage 2: the reviewer caught a bad round-2 suggestion of its own (adding a non-root USER) and withdrew it before it was assigned.
-- Stage 3: the reviewer's every-profile score check caught a planner that scored 0 on one quarter type the builder had only sampled lightly. The fix doubled the mean.
-- Stage 1 tags: `stage-1-safe` moved 93d7cf7 -> 456ea48 -> final, each time after a Reviewer ACCEPT.
+The guide gives each stage's simulator `world_N.py` as that stage's material ("Like the stage's
+spec, it is that stage's material: open it when the stage starts"), and the seats opened each one
+only after its stage was dispatched. The kickoff repository, simulators included, is published
+under the Apache License 2.0. Parts of our code are derived from it, and we credit it here and in
+`README.md`: the version parsers in `stage-2/rules.py` from `world_2.py`, and the graph walk
+`tops()` in `stage-3/state.py` and `stage-4/state.py` from `world_3.py`. The builder read
+`world_2.py` at 02:49:43, shortly before it wrote `stage-2/rules.py`, and `world_3.py` at
+03:24:58 (seat session log). An independent check after the run, token by token without
+comments, measured the overlap (identical / identical with identifiers normalised):
+
+- the heron version parser in `rules.py` against `world_2._heron`: 0.92 / 0.93. The same
+  unpacking of the match groups, the same line choosing the suffix and the same suffix-order table;
+- the crane parser against `world_2._crane`: 0.79 / 0.81;
+- `tops()` in `stage-3/state.py` and `stage-4/state.py` against `world_3.tops`: 0.80 / 0.93. The
+  algorithm is the same, with different variable names;
+- `rules.py` as a whole against the rules of `world_2.py`: 0.44 / 0.42.
+
+The regular expressions follow the spec's grammar, which the spec states exactly; the other
+matching choices (how groups are unpacked, the suffix-order table) come from the simulator, not
+from the spec. The behaviour itself was fixed by the spec first: the spec judge committed stage-2
+probes written from the spec text alone, including the version orders of all three ecosystems
+(4c82b73, 02:54:28), before the builder's first stage-2 commit (129a82d, 03:00:22), and the code
+passes them. Our dispatch (item 7) had asked the band to treat simulator and test code as evidence and
+to implement from the spec; the band reused these parts anyway, so we state it here. The stage
+folders are frozen and the code is the band's, so we leave it as the band wrote it.
+
+### Other things a reader should know
+
+- **The builder's mandate file.** In 129a82d the builder committed `mandates/builder.md` with a
+  section "Works like this" that is not in the instructions the seat was created with. Otherwise
+  the files are the same. The other three mandate files match the seats' instructions.
+- **Handoffs partly via the Band board.** Every stage starts with "Task #N for @seat: … Read
+  task #N in Work" messages. The full task and spec are pasted in the lead's handoff message
+  that follows each set.
+- **Known weak points of the result:** the dashboard is unchanged since stage 2, so it does not
+  show the stage-3/4 fields (`via`, `as_of`, `known`). (It lists the first 50 exposures, which
+  is what the stage-2 spec asks for.) Scores were estimated on local seeds; the judges' quarters are unknown. One reviewer run saw a
+  single request over 1 s while the machine was loaded (stage 4, seed 101). Three clean repeats
+  stayed under 0.15 s, and the cause was not established.
+
+## Corrections to the Lead's FACTORY.md (commit 6f69978)
+
+- It lists **"a test-copying guard"** as a design choice ("the reviewer flags any constant or
+  model taken from the simulator or test code"). In this run the guard caught one thing: the
+  stage-1 planner's timing constant (decision 5). It did not flag the reused version parsers in
+  `stage-2/rules.py` or `tops()` in `stage-3/state.py` (see "Reuse of the organizer's simulator
+  code"). Read it as a reviewer check that worked once, not as a guarantee.
+- It says gate 3 is "not verified here". On the build machine that is true. Our CI verified it
+  afterwards, outside the room (table above).
+
+## What we tried that failed
+
+**Our first run** (room "Exposure", 14–15 Dec, same mandates, not submitted) reached stage 4 in
+4 h 08 min for USD 72.54. We changed four things before this run, all outside the mandates:
+
+- The lead never ran improve-after-done (once declined, then the room went quiet). Item 7 of the
+  dispatch now places that step before `STAGE N FINAL`, with a limit of 2 rounds or 30 minutes.
+- It committed `.pyc` files → the seed `.gitignore` above and "commit no build artefacts or
+  caches" in item 7.
+- Its dashboard had no viewport and a fixed grid → "check the stage against the Rubric".
+- The screen recorder died when an extra check ran next to the band and the machine ran out of
+  memory → the operator ran no checks next to the band this time.
+
+This run took longer (6 h 41 min against 4 h 08 min) and cost more (USD 82.18 against USD
+72.54). Most of the extra time went to the improvement rounds and the reviewer's quiet-machine
+measurement at stage 4.
+
+**Two practice runs on the toy track** before the event led to mandates v2. The lead had
+addressed a human with its plan, so the mandates now say no seat addresses a human. The Band
+board failed to save, so a seat that cannot save posts the content in the room once. Two seats
+had started services on one port, so the lead now assigns ports. The reviewer had built its
+blind set from `PLAN.md`, so it now writes the blind set from the task. The mandates also lacked
+`Harness:` / `Model:` lines.
+
+## Stand it up yourself
+
+1. Install Band Desktop and sign in, and have Claude Code installed and logged in.
+2. Create a bare result repository with one human commit (README, and optionally a neutral
+   `.gitignore`), and one clone per seat with `git config user.name <Seat>`.
+3. Create the four seats with the command above, pointing `--instructions-file` at
+   `mandates/*.md` and `--cwd` at each seat's clone.
+4. Open a room from the lead with the other three seats.
+5. Put the kickoff package beside the repository without the specs of later stages.
+6. Send the dispatch above with stage 1's spec, addressed to the lead. Send nothing until the lead
+   posts `STAGE 1 FINAL`. Then dispatch stage 2 the same way, and so on. `operator/dispatcher.py`
+   does exactly this through the Band CLI (`send N` for one stage, `watch` to wait for each
+   `STAGE N FINAL` and send the next); set the paths, room and lead id at its top.
+7. At the end, download the room in the console (`⋮` → Download → Download full session) as
+   `room.json` and run `python -m harness usage` per seat folder.

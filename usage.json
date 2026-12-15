@@ -1,0 +1,118 @@
+{
+  "workspace": "C:\\a158b\\band-work",
+  "sessions": 4,
+  "models": {
+    "claude-opus-5-5": {
+      "input": 2154,
+      "cache_write": 2974003,
+      "cache_read": 254338662,
+      "output": 821745,
+      "first": "2026-12-15T00:40:52.825Z",
+      "last": "2026-12-15T07:30:24.792Z",
+      "sessions": 4
+    }
+  },
+  "per_seat": {
+    "lead": {
+      "claude-opus-5-5": {
+        "input": 490,
+        "cache_write": 650467,
+        "cache_read": 38483991,
+        "output": 113262,
+        "first": "2026-12-15T00:40:52.825Z",
+        "last": "2026-12-15T07:30:24.792Z",
+        "sessions": 1
+      }
+    },
+    "builder": {
+      "claude-opus-5-5": {
+        "input": 634,
+        "cache_write": 1125764,
+        "cache_read": 93908111,
+        "output": 290439,
+        "first": "2026-12-15T00:42:24.609Z",
+        "last": "2026-12-15T07:22:24.388Z",
+        "sessions": 1
+      }
+    },
+    "reviewer": {
+      "claude-opus-5-5": {
+        "input": 636,
+        "cache_write": 505615,
+        "cache_read": 84308702,
+        "output": 227339,
+        "first": "2026-12-15T00:42:33.351Z",
+        "last": "2026-12-15T07:30:21.062Z",
+        "sessions": 1
+      }
+    },
+    "spec_judge": {
+      "claude-opus-5-5": {
+        "input": 394,
+        "cache_write": 692157,
+        "cache_read": 37637858,
+        "output": 190705,
+        "first": "2026-12-15T00:42:29.754Z",
+        "last": "2026-12-15T07:23:37.797Z",
+        "sessions": 1
+      }
+    }
+  },
+  "per_stage": {
+    "stage_1": {
+      "claude-opus-5-5": {
+        "input": 636,
+        "cache_write": 656175,
+        "cache_read": 37596501,
+        "output": 238560,
+        "first": "2026-12-15T00:40:52.825Z",
+        "last": "2026-12-15T01:48:32.686Z",
+        "sessions": 4
+      }
+    },
+    "stage_2": {
+      "claude-opus-5-5": {
+        "input": 458,
+        "cache_write": 377810,
+        "cache_read": 47701291,
+        "output": 194673,
+        "first": "2026-12-15T01:48:59.856Z",
+        "last": "2026-12-15T02:24:23.428Z",
+        "sessions": 4
+      }
+    },
+    "stage_3": {
+      "claude-opus-5-5": {
+        "input": 406,
+        "cache_write": 320227,
+        "cache_read": 56647208,
+        "output": 176488,
+        "first": "2026-12-15T02:24:27.610Z",
+        "last": "2026-12-15T03:58:07.610Z",
+        "sessions": 4
+      }
+    },
+    "stage_4": {
+      "claude-opus-5-5": {
+        "input": 562,
+        "cache_write": 1573611,
+        "cache_read": 97735823,
+        "output": 195047,
+        "first": "2026-12-15T03:58:34.670Z",
+        "last": "2026-12-15T07:22:08.465Z",
+        "sessions": 4
+      }
+    },
+    "after_stage_4_final": {
+      "claude-opus-5-5": {
+        "input": 92,
+        "cache_write": 46180,
+        "cache_read": 14657839,
+        "output": 16977,
+        "first": "2026-12-15T07:22:18.539Z",
+        "last": "2026-12-15T07:30:24.792Z",
+        "sessions": 4
+      }
+    }
+  }
+}
