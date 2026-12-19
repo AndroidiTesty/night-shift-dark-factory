@@ -1,0 +1,10 @@
+Night Shift: Dark Factory
+Copyright (c) 2026 Night Shift team. Licensed under the MIT License (see LICENSE).
+
+Third-party code: parts derived from the organizer's kickoff repository
+(starfield-buildathon-2026: the input parsers in stage-2/rules.py and tops()
+in stage-3/state.py and stage-4/state.py) remain under the Apache License 2.0
+of that repository. Everything else in this repository is under the MIT
+License above.
+
+The Apache License 2.0 text: https://www.apache.org/licenses/LICENSE-2.0

@@ -19,11 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
----
-
-Third-party code: parts derived from the organizer's kickoff repository
-(starfield-buildathon-2026: the input parsers in stage-2/rules.py and tops()
-in stage-3/state.py and stage-4/state.py) remain under the Apache License 2.0
-of that repository. Everything else in this repository is under the MIT
-License above.
